@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAR The Forge — mesh character animation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#16100f; --panel:#201613; --panel-2:#2b1e1a; --line:#4a352c;
+    --text:#f2e8e0; --dim:#a68f80;
+    --purple:#a074e8; --purple-dim:#6b4aa3; --purple-glow:rgba(160,116,232,0.18);
+    --brown:#c9915a;
+    --warn:#fb7185; --ok:#5eead4; --mouth:#f472b6;
+    --f-display:'Space Grotesk',sans-serif; --f-body:'Inter',sans-serif; --f-mono:'IBM Plex Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{background:var(--bg);color:var(--text);font-family:var(--f-body);}
+  .shell{display:grid;grid-template-rows:auto 1fr auto;height:100vh;}
+
+  header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:linear-gradient(180deg, #1c1310, #16100f);}
+  .brand{font-family:var(--f-display);font-weight:700;font-size:18px;display:flex;align-items:center;gap:8px;}
+  .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--purple);box-shadow:0 0 10px var(--purple-glow);}
+  .brand .sub{font-family:var(--f-mono);font-size:10.5px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;margin-left:4px;}
+
+  .btn{font-family:var(--f-body);font-weight:600;font-size:13px;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);cursor:pointer;}
+  .btn:hover{border-color:var(--purple);}
+  .btn.primary{background:var(--purple);color:#1b1023;border-color:var(--purple);}
+  .btn.primary:hover{filter:brightness(1.08);}
+  .btn.on{background:var(--purple);color:#1b1023;border-color:var(--purple);}
+  .btn.warn{background:transparent;color:var(--warn);border-color:var(--warn);}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:0;}
+
+  .main{display:grid;grid-template-columns:64px 220px 1fr 250px;background:var(--line);gap:1px;overflow:hidden;}
+  .rail{background:var(--panel);display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px;}
+  .rail-btn{width:48px;padding:8px 2px;border-radius:9px;background:transparent;border:1px solid transparent;color:var(--dim);cursor:pointer;font-size:10.5px;font-family:var(--f-body);display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .rail-btn .ic{font-size:17px;}
+  .rail-btn:hover{background:var(--panel-2);}
+  .rail-btn.active{background:var(--purple-glow);border-color:var(--purple);color:var(--purple);}
+
+  .list-panel{background:var(--bg);padding:16px;overflow-y:auto;}
+  .tabpanel{display:none;}
+  .tabpanel.active{display:block;}
+  h3{font-family:var(--f-display);font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 12px;}
+
+  .upload-slot{background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:14px 10px;text-align:center;cursor:pointer;font-size:12.5px;color:var(--dim);display:block;}
+  .upload-slot:hover{border-color:var(--purple);color:var(--text);}
+  .upload-slot input{display:none;}
+
+  .toggle-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin-top:14px;}
+
+  .pin-list{margin-top:10px;display:flex;flex-direction:column;gap:6px;}
+  .pin-row{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;cursor:pointer;}
+  .pin-row.active{border-color:var(--purple);background:var(--purple-glow);}
+  .pin-row .swatch{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+  .pin-row .name{flex:1;}
+  .pin-row .del{color:var(--warn);font-size:11px;background:none;border:none;cursor:pointer;}
+
+  .mouth-slot{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:12px;cursor:pointer;}
+  .mouth-slot .thumb{width:28px;height:28px;border-radius:5px;background:var(--panel-2);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;}
+  .mouth-slot .thumb img{width:100%;height:100%;object-fit:contain;}
+  .mouth-slot input{display:none;}
+
+  .player-col{background:#0c0a0d;display:flex;flex-direction:column;}
+  .player-head{padding:12px 16px;font-family:var(--f-mono);font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;}
+  .stage-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;}
+  #stage{background:#1a1412;border:1px solid var(--line);border-radius:10px;cursor:crosshair;touch-action:none;}
+  #stage.move-mode{cursor:grab;}
+  #stage.dragging{cursor:grabbing;}
+  .hint-row{font-size:11.5px;color:var(--dim);margin-top:12px;text-align:center;max-width:560px;line-height:1.55;}
+
+  .details-col{background:var(--bg);padding:16px;overflow-y:auto;}
+  .panel-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 14px;}
+  .panel-box .none{font-size:12.5px;color:var(--dim);padding:10px 0;}
+  .kv-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:12.5px;}
+  .kv-row:last-child{border-bottom:none;}
+  .kv-row .k{color:var(--dim);}
+  .kv-row .v{font-family:var(--f-mono);color:var(--text);}
+  .kf-status{font-size:11px;margin:10px 0 4px;}
+
+  .slider-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px;}
+  .slider-row:last-child{border-bottom:none;}
+  .slider-row input[type=range]{flex:1;}
+  .slider-row .val{font-family:var(--f-mono);min-width:36px;text-align:right;}
+
+  .timeline-wrap{background:var(--panel);border-top:1px solid var(--line);padding:12px 18px 16px;}
+  .tl-controls{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+  .tl-time{font-family:var(--f-mono);font-size:12px;color:var(--dim);}
+  .mouth-badge{font-family:var(--f-mono);font-size:10.5px;padding:3px 8px;border-radius:999px;background:var(--panel-2);color:var(--dim);border:1px solid var(--line);}
+
+  .track-row{display:flex;align-items:center;gap:12px;margin-bottom:8px;}
+  .track-label{width:70px;flex-shrink:0;font-family:var(--f-mono);font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:6px;}
+  .track-label .ic{color:var(--purple);}
+
+  #timeline{position:relative;height:40px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;cursor:pointer;flex:1;}
+  #playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--purple);pointer-events:none;box-shadow:0 0 6px var(--purple-glow);}
+  .kf{position:absolute;top:12px;width:14px;height:14px;background:var(--brown);border-radius:3px;transform:translateX(-50%) rotate(45deg);cursor:pointer;border:1px solid #000;}
+
+  .wave-track{position:relative;height:40px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;flex:1;overflow:hidden;}
+  #audio-wave{width:100%;height:100%;display:block;}
+  .wave-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--dim);font-family:var(--f-mono);}
+
+  .audio-row{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;}
+  a.dl-link{color:var(--ok);font-weight:600;font-size:13px;text-decoration:none;}
+  a.dl-link:hover{text-decoration:underline;}
+  .status{font-size:12px;color:var(--dim);margin-top:8px;}
+  .status.err{color:var(--warn);}
+
+  .toast{position:fixed;bottom:20px;right:20px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px 18px;font-size:13px;color:var(--text);box-shadow:0 8px 30px rgba(0,0,0,0.5);opacity:0;transform:translateY(10px);transition:opacity .25s, transform .25s;pointer-events:none;z-index:9999;}
+  .toast.show{opacity:1;transform:translateY(0);}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<header>
+  <div class="brand"><span class="dot"></span> SAR THE FORGE <span class="sub">mesh character animation</span></div>
+  <div class="btn-row">
+    <button class="btn" id="btn-undo" title="Ctrl+Z">↩ Undo</button>
+    <button class="btn" id="btn-redo" title="Ctrl+Shift+Z">↪ Redo</button>
+    <button class="btn" id="btn-play">▶ Play</button>
+    <button class="btn primary" id="btn-export">Export video</button>
+    <button class="btn" id="btn-export-png">PNG frame</button>
+  </div>
+</header>
+
+<div class="main">
+
+  <div class="rail">
+    <button class="rail-btn active" data-tab="character"><span class="ic">🖼</span>Character</button>
+    <button class="rail-btn" data-tab="background"><span class="ic">🏞</span>Background</button>
+    <button class="rail-btn" data-tab="pins"><span class="ic">📌</span>Pins</button>
+    <button class="rail-btn" data-tab="mouth"><span class="ic">👄</span>Mouth</button>
+  </div>
+
+  <div class="list-panel">
+    <div class="tabpanel active" id="tabpanel-character">
+      <h3>Character</h3>
+      <label class="upload-slot" id="upload-char">
+        Upload one full illustration
+        <input type="file" accept="image/*" id="char-input">
+      </label>
+      <div class="toggle-row"><input type="checkbox" id="chk-mesh" checked><label for="chk-mesh">Show mesh</label></div>
+      <div class="toggle-row"><input type="checkbox" id="chk-onion"><label for="chk-onion">Onion skinning</label></div>
+    </div>
+
+    <div class="tabpanel" id="tabpanel-background">
+      <h3>Background</h3>
+      <label class="upload-slot" id="upload-bg">
+        Upload a background image
+        <input type="file" accept="image/*" id="bg-input">
+      </label>
+      <div id="bg-controls" style="display:none;margin-top:14px;">
+        <div class="slider-row"><span class="k" style="width:60px;">Pan X</span><input type="range" min="-300" max="300" step="1" value="0" id="bg-x"><span class="val" id="bg-x-val">0</span></div>
+        <div class="slider-row"><span class="k" style="width:60px;">Pan Y</span><input type="range" min="-300" max="300" step="1" value="0" id="bg-y"><span class="val" id="bg-y-val">0</span></div>
+        <div class="slider-row"><span class="k" style="width:60px;">Scale</span><input type="range" min="0.5" max="2.5" step="0.01" value="1" id="bg-scale"><span class="val" id="bg-scale-val">1.00</span></div>
+        <button class="btn warn" id="btn-bg-remove" style="margin-top:10px;width:100%;">Remove background</button>
+      </div>
+      <div style="font-size:11px;color:var(--dim);margin-top:12px;line-height:1.5;">The background sits behind your character and doesn't warp with pins — it's a static backdrop. Use Pan/Scale to frame it under your character.</div>
+    </div>
+
+    <div class="tabpanel" id="tabpanel-pins">
+      <h3>Pins</h3>
+      <div class="btn-row">
+        <button class="btn" id="btn-add-mode">+ Add Pin</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="btn" id="btn-add-mouth">Set Mouth Pin</button>
+      </div>
+      <div class="pin-list" id="pin-list"></div>
+    </div>
+
+    <div class="tabpanel" id="tabpanel-mouth">
+      <h3>Mouth shapes</h3>
+      <div id="mouth-slots"></div>
+    </div>
+  </div>
+
+  <div class="player-col">
+    <div class="player-head">
+      <span>Player — Stage</span>
+      <span style="font-size:10px;color:var(--dim);">Shortcuts: Space Play • ←→ Scrub • Del Remove • Ctrl+Z Undo</span>
+    </div>
+    <div class="stage-wrap">
+      <canvas id="stage" width="640" height="480"></canvas>
+      <div class="hint-row">Upload your illustration, then hit <b>+ Add Pin</b> and click on shoulders, elbows, wrists, hips, knees — anywhere you want to bend. Switch out of Add Pin mode to drag pins and pose the character, then <b>Set Keyframe</b> to save that pose. Pins are always added at the rest pose (time 0).</div>
+    </div>
+  </div>
+
+  <div class="details-col">
+    <h3>Details</h3>
+    <div class="panel-box" id="panel"><div class="none">Nothing selected — add or click a pin.</div></div>
+  </div>
+
+</div>
+
+<div class="timeline-wrap">
+  <div class="tl-controls">
+    <span class="tl-time" id="tl-time">0.0s / 5.0s</span>
+    <button class="btn" id="btn-set-kf">◆ Set Keyframe</button>
+    <button class="btn warn" id="btn-del-kf">Delete Keyframe</button>
+    <span class="mouth-badge" id="mouth-state">mouth: —</span>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);">
+      <label for="fps">FPS</label>
+      <input id="fps" type="number" value="12" min="1" max="60" style="width:48px;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:4px 6px;font-family:var(--f-mono);">
+    </div>
+  </div>
+
+  <div class="track-row">
+    <div class="track-label"><span class="ic">◆</span>Pose</div>
+    <div id="timeline"><div id="playhead" style="left:0%"></div></div>
+  </div>
+  <div class="track-row">
+    <div class="track-label"><span class="ic">♪</span>Audio</div>
+    <div class="wave-track">
+      <canvas id="audio-wave"></canvas>
+      <div class="wave-placeholder" id="wave-placeholder">no audio uploaded</div>
+    </div>
+  </div>
+
+  <div class="audio-row">
+    <label class="btn" for="audio-input">Upload voice-over audio</label>
+    <input type="file" id="audio-input" accept="audio/*" style="display:none;">
+    <span class="status" id="audio-status">No audio uploaded — using a 5s default timeline.</span>
+  </div>
+  <div id="export-status" class="status"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  document.querySelectorAll('.rail-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.rail-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tabpanel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tabpanel-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  let charImg = null;
+  let fitScale = 1, imgOffsetX = 0, imgOffsetY = 0;
+  let pins = [];
+  let nextPinId = 1;
+  let triangles = [];
+  let addMode = false;
+  let selectedPin = null;
+  let dragging = null;
+  let showMesh = true;
+  let onionSkin = false;
+  let bgImg = null;
+  let bgPanX = 0, bgPanY = 0, bgScale = 1;
+
+  let duration = 5.0;
+  let currentTime = 0;
+  let playing = false;
+  let rafId = null;
+  let livePose = {};
+  let keyframes = [ { time:0, pose:{} } ];
+  let fps = 12;
+
+  const mouthImgs = { closed:null, open:null, wide:null };
+  const mouthFit = { closed:1, open:1, wide:1 };
+  let audioEl = null, audioEnvelope = null, envStep = 0.05;
+
+  const history = [];
+  let historyIdx = -1;
+  const HISTORY_LIMIT = 40;
+
+  function captureState(){
+    return {
+      pins: JSON.parse(JSON.stringify(pins)),
+      nextPinId, triangles: JSON.parse(JSON.stringify(triangles)),
+      keyframes: JSON.parse(JSON.stringify(keyframes)),
+      livePose: JSON.parse(JSON.stringify(livePose)),
+      currentTime, duration,
+      mouthFit: JSON.parse(JSON.stringify(mouthFit)),
+      bgPanX, bgPanY, bgScale
+    };
+  }
+  function restoreState(s){
+    pins = JSON.parse(JSON.stringify(s.pins));
+    nextPinId = s.nextPinId;
+    triangles = JSON.parse(JSON.stringify(s.triangles));
+    keyframes = JSON.parse(JSON.stringify(s.keyframes));
+    livePose = JSON.parse(JSON.stringify(s.livePose));
+    currentTime = s.currentTime;
+    duration = s.duration;
+    Object.assign(mouthFit, s.mouthFit);
+    bgPanX = s.bgPanX||0; bgPanY = s.bgPanY||0; bgScale = s.bgScale||1;
+    if(bgImg){
+      document.getElementById('bg-x').value = bgPanX; document.getElementById('bg-x-val').textContent = bgPanX;
+      document.getElementById('bg-y').value = bgPanY; document.getElementById('bg-y-val').textContent = bgPanY;
+      document.getElementById('bg-scale').value = bgScale; document.getElementById('bg-scale-val').textContent = bgScale.toFixed(2);
+    }
+    selectedPin = null; dragging = null;
+    updatePlayhead(); renderTimeline(); renderPinList(); renderPanel(); draw();
+  }
+  function pushHistory(){
+    if(historyIdx < history.length - 1) history.length = historyIdx + 1;
+    history.push(captureState());
+    if(history.length > HISTORY_LIMIT) history.shift();
+    else historyIdx++;
+    updateUndoRedoButtons();
+  }
+  function undo(){
+    if(historyIdx > 0){ historyIdx--; restoreState(history[historyIdx]); toast('Undone'); }
+  }
+  function redo(){
+    if(historyIdx < history.length - 1){ historyIdx++; restoreState(history[historyIdx]); toast('Redone'); }
+  }
+  function updateUndoRedoButtons(){
+    document.getElementById('btn-undo').disabled = historyIdx <= 0;
+    document.getElementById('btn-redo').disabled = historyIdx >= history.length - 1;
+  }
+  pushHistory();
+
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  document.getElementById('upload-bg').addEventListener('click', (e) => { if(e.target.id==='bg-input') return; });
+  document.getElementById('bg-input').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if(!f) return;
+    const img = new Image();
+    img.onload = () => {
+      bgImg = img; bgPanX = 0; bgPanY = 0; bgScale = 1;
+      document.getElementById('bg-controls').style.display = 'block';
+      document.getElementById('bg-x').value = 0; document.getElementById('bg-x-val').textContent = '0';
+      document.getElementById('bg-y').value = 0; document.getElementById('bg-y-val').textContent = '0';
+      document.getElementById('bg-scale').value = 1; document.getElementById('bg-scale-val').textContent = '1.00';
+      pushHistory();
+      draw();
+    };
+    img.src = URL.createObjectURL(f);
+  });
+  document.getElementById('bg-x').addEventListener('input', (e) => { bgPanX = parseFloat(e.target.value); document.getElementById('bg-x-val').textContent = bgPanX; draw(); });
+  document.getElementById('bg-y').addEventListener('input', (e) => { bgPanY = parseFloat(e.target.value); document.getElementById('bg-y-val').textContent = bgPanY; draw(); });
+  document.getElementById('bg-scale').addEventListener('input', (e) => { bgScale = parseFloat(e.target.value); document.getElementById('bg-scale-val').textContent = bgScale.toFixed(2); draw(); });
+  document.getElementById('btn-bg-remove').addEventListener('click', () => {
+    bgImg = null;
+    document.getElementById('bg-controls').style.display = 'none';
+    document.getElementById('bg-input').value = '';
+    pushHistory();
+    draw();
+  });
+
+  document.getElementById('upload-char').addEventListener('click', (e) => {
+    if(e.target.id === 'char-input') return;
+  });
+  document.getElementById('char-input').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if(!f) return;
+    const img = new Image();
+    img.onload = () => {
+      charImg = img;
+      const maxW = W*0.72, maxH = H*0.85;
+      fitScale = Math.min(maxW/img.width, maxH/img.height, 1);
+      imgOffsetX = (W - img.width*fitScale)/2;
+      imgOffsetY = (H - img.height*fitScale)/2;
+      resetRig();
+      pushHistory();
+      draw();
+    };
+    img.src = URL.createObjectURL(f);
+  });
+
+  function resetRig(){
+    pins = [];
+    nextPinId = 1;
+    const w = charImg.width*fitScale, h = charImg.height*fitScale;
+    const corners = [
+      {x:imgOffsetX, y:imgOffsetY}, {x:imgOffsetX+w, y:imgOffsetY},
+      {x:imgOffsetX, y:imgOffsetY+h}, {x:imgOffsetX+w, y:imgOffsetY+h}
+    ];
+    corners.forEach(c => addPinRaw(c.x, c.y, 'anchor'));
+    keyframes = [ { time:0, pose:{} } ];
+    currentTime = 0; duration = 5.0;
+    livePose = {};
+    retriangulate();
+    renderPinList(); renderTimeline(); renderPanel();
+  }
+
+  function stageToSource(sx,sy){ return { x:(sx-imgOffsetX)/fitScale, y:(sy-imgOffsetY)/fitScale }; }
+
+  function addPinRaw(sx, sy, type){
+    const src = stageToSource(sx,sy);
+    const pin = { id:'p'+(nextPinId++), restX:sx, restY:sy, srcX:src.x, srcY:src.y, type };
+    pins.push(pin);
+    if(type !== 'anchor'){
+      keyframes.forEach(k => { k.pose[pin.id] = {x:sx,y:sy}; });
+      livePose[pin.id] = {x:sx,y:sy};
+    }
+    return pin;
+  }
+
+  function retriangulate(){
+    const pts = pins.map(p => ({x:p.restX, y:p.restY, id:p.id}));
+    if(pts.length < 3){ triangles = []; return; }
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    pts.forEach(p=>{ minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y); });
+    const dmax = Math.max(maxX-minX, maxY-minY)*10 + 200;
+    const midx=(minX+maxX)/2, midy=(minY+maxY)/2;
+    const sA={x:midx-dmax,y:midy-dmax,id:'s0'}, sB={x:midx,y:midy+dmax,id:'s1'}, sC={x:midx+dmax,y:midy-dmax,id:'s2'};
+    let tris = [{a:sA,b:sB,c:sC}];
+
+    function inCircum(p,t){
+      const ax=t.a.x-p.x, ay=t.a.y-p.y, bx=t.b.x-p.x, by=t.b.y-p.y, cx=t.c.x-p.x, cy=t.c.y-p.y;
+      const det = (ax*ax+ay*ay)*(bx*cy-cx*by) - (bx*bx+by*by)*(ax*cy-cx*ay) + (cx*cx+cy*cy)*(ax*by-bx*ay);
+      const orient = (t.b.x-t.a.x)*(t.c.y-t.a.y) - (t.c.x-t.a.x)*(t.b.y-t.a.y);
+      return orient > 0 ? det > 0 : det < 0;
+    }
+    function sameEdge(e1,e2){ return (e1[0].id===e2[0].id&&e1[1].id===e2[1].id)||(e1[0].id===e2[1].id&&e1[1].id===e2[0].id); }
+
+    pts.forEach(p => {
+      let edges = [];
+      tris = tris.filter(t => {
+        if(inCircum(p,t)){ edges.push([t.a,t.b],[t.b,t.c],[t.c,t.a]); return false; }
+        return true;
+      });
+      const uniqueEdges = edges.filter((e,i) => !edges.some((e2,j) => i!==j && sameEdge(e,e2)));
+      uniqueEdges.forEach(e => tris.push({a:e[0], b:e[1], c:p}));
+    });
+
+    tris = tris.filter(t => !['s0','s1','s2'].includes(t.a.id) && !['s0','s1','s2'].includes(t.b.id) && !['s0','s1','s2'].includes(t.c.id));
+    triangles = tris.map(t => ({a:t.a.id, b:t.b.id, c:t.c.id}));
+  }
+
+  function computeAffine(src, dst){
+    const [s0,s1,s2] = src, [d0,d1,d2] = dst;
+    const denom = s0.x*(s1.y-s2.y) + s1.x*(s2.y-s0.y) + s2.x*(s0.y-s1.y);
+    if(Math.abs(denom) < 1e-8) return null;
+    const a = (d0.x*(s1.y-s2.y) + d1.x*(s2.y-s0.y) + d2.x*(s0.y-s1.y)) / denom;
+    const c = (d0.x*(s2.x-s1.x) + d1.x*(s0.x-s2.x) + d2.x*(s1.x-s0.x)) / denom;
+    const e = (d0.x*(s1.x*s2.y-s2.x*s1.y) + d1.x*(s2.x*s0.y-s0.x*s2.y) + d2.x*(s0.x*s1.y-s1.x*s0.y)) / denom;
+    const b = (d0.y*(s1.y-s2.y) + d1.y*(s2.y-s0.y) + d2.y*(s0.y-s1.y)) / denom;
+    const d = (d0.y*(s2.x-s1.x) + d1.y*(s0.x-s2.x) + d2.y*(s1.x-s0.x)) / denom;
+    const f = (d0.y*(s1.x*s2.y-s2.x*s1.y) + d1.y*(s2.x*s0.y-s0.x*s2.y) + d2.y*(s0.x*s1.y-s1.x*s0.y)) / denom;
+    return {a,b,c,d,e,f};
+  }
+
+  function getPoseAt(t){
+    if(keyframes.length === 1) return keyframes[0].pose;
+    let before = keyframes[0], after = keyframes[keyframes.length-1];
+    for(let i=0;i<keyframes.length;i++){
+      if(keyframes[i].time <= t) before = keyframes[i];
+      if(keyframes[i].time >= t){ after = keyframes[i]; break; }
+    }
+    if(before === after) return before.pose;
+    const span = after.time - before.time;
+    const frac = span <= 0 ? 0 : (t-before.time)/span;
+    const pose = {};
+    pins.filter(p=>p.type!=='anchor').forEach(p => {
+      const a = before.pose[p.id] || {x:p.restX,y:p.restY};
+      const b = after.pose[p.id] || {x:p.restX,y:p.restY};
+      pose[p.id] = { x: a.x+(b.x-a.x)*frac, y: a.y+(b.y-a.y)*frac };
+    });
+    return pose;
+  }
+  function refreshLivePose(){ livePose = JSON.parse(JSON.stringify(getPoseAt(currentTime))); }
+
+  function currentPinPos(pin, pose){
+    if(pin.type === 'anchor') return { x:pin.restX, y:pin.restY };
+    const v = pose[pin.id];
+    return v ? v : { x:pin.restX, y:pin.restY };
+  }
+
+  function expandTri(pts, px){
+    const cx = (pts[0].x + pts[1].x + pts[2].x)/3;
+    const cy = (pts[0].y + pts[1].y + pts[2].y)/3;
+    return pts.map(p => {
+      const dx = p.x - cx, dy = p.y - cy;
+      const len = Math.hypot(dx, dy) || 1;
+      return { x: p.x + (dx/len)*px, y: p.y + (dy/len)*px };
+    });
+  }
+
+  function currentMouthState(){
+    if(!audioEnvelope) return 'closed';
+    const idx = Math.min(audioEnvelope.length-1, Math.max(0, Math.round(currentTime/envStep)));
+    const v = audioEnvelope[idx] || 0;
+    if(v > 0.18) return 'wide';
+    if(v > 0.045) return 'open';
+    return 'closed';
+  }
+
+  function drawOnionSkin(){
+    if(!onionSkin || playing || keyframes.length < 2) return;
+    let prev = null;
+    for(let i=keyframes.length-1;i>=0;i--){
+      if(keyframes[i].time < currentTime - 0.001){ prev = keyframes[i]; break; }
+    }
+    if(!prev) return;
+    const pose = prev.pose;
+    const posOf = {};
+    pins.forEach(p => posOf[p.id] = currentPinPos(p, pose));
+
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    triangles.forEach(t => {
+      const pa = pins.find(p=>p.id===t.a), pb = pins.find(p=>p.id===t.b), pc = pins.find(p=>p.id===t.c);
+      if(!pa||!pb||!pc) return;
+      const src = [ {x:pa.srcX,y:pa.srcY}, {x:pb.srcX,y:pb.srcY}, {x:pc.srcX,y:pc.srcY} ];
+      const dst = [ posOf[pa.id], posOf[pb.id], posOf[pc.id] ];
+      const m = computeAffine(src, dst);
+      if(!m) return;
+      ctx.save();
+      const exp = expandTri(dst, 0.6);
+      ctx.beginPath();
+      ctx.moveTo(exp[0].x, exp[0].y); ctx.lineTo(exp[1].x, exp[1].y); ctx.lineTo(exp[2].x, exp[2].y);
+      ctx.closePath(); ctx.clip();
+      ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+      ctx.drawImage(charImg, 0, 0);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  function drawBackground(){
+    if(!bgImg) return;
+    const coverScale = Math.max(W/bgImg.width, H/bgImg.height) * bgScale;
+    const iw = bgImg.width*coverScale, ih = bgImg.height*coverScale;
+    const x = (W-iw)/2 + bgPanX, y = (H-ih)/2 + bgPanY;
+    ctx.drawImage(bgImg, x, y, iw, ih);
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle = '#1a1412'; ctx.fillRect(0,0,W,H);
+    drawBackground();
+
+    if(charImg){
+      const pose = playing ? getPoseAt(currentTime) : livePose;
+      const posOf = {};
+      pins.forEach(p => posOf[p.id] = currentPinPos(p, pose));
+
+      if(onionSkin) drawOnionSkin();
+
+      triangles.forEach(t => {
+        const pa = pins.find(p=>p.id===t.a), pb = pins.find(p=>p.id===t.b), pc = pins.find(p=>p.id===t.c);
+        if(!pa||!pb||!pc) return;
+        const src = [ {x:pa.srcX,y:pa.srcY}, {x:pb.srcX,y:pb.srcY}, {x:pc.srcX,y:pc.srcY} ];
+        const dst = [ posOf[pa.id], posOf[pb.id], posOf[pc.id] ];
+        const m = computeAffine(src, dst);
+        if(!m) return;
+        ctx.save();
+        const exp = expandTri(dst, 0.6);
+        ctx.beginPath();
+        ctx.moveTo(exp[0].x, exp[0].y); ctx.lineTo(exp[1].x, exp[1].y); ctx.lineTo(exp[2].x, exp[2].y);
+        ctx.closePath(); ctx.clip();
+        ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+        ctx.drawImage(charImg, 0, 0);
+        ctx.restore();
+      });
+
+      if(showMesh && !playing){
+        ctx.save();
+        ctx.strokeStyle = 'rgba(125,211,252,0.35)'; ctx.lineWidth = 1;
+        triangles.forEach(t => {
+          const a=posOf[t.a], b=posOf[t.b], c=posOf[t.c];
+          if(!a||!b||!c) return;
+          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.closePath(); ctx.stroke();
+        });
+        ctx.restore();
+        pins.forEach(p => {
+          const pos = posOf[p.id];
+          ctx.beginPath();
+          ctx.fillStyle = p.type==='mouth' ? '#f472b6' : (p.type==='anchor' ? 'rgba(139,147,165,0.35)' : (selectedPin===p.id ? '#f2b84b' : '#7dd3fc'));
+          ctx.arc(pos.x, pos.y, p.type==='anchor'?4:7, 0, Math.PI*2); ctx.fill();
+          if(selectedPin===p.id){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); }
+        });
+      }
+
+      const mouthPin = pins.find(p=>p.type==='mouth');
+      const mState = currentMouthState();
+      document.getElementById('mouth-state').textContent = 'mouth: ' + mState;
+      const mImg = mouthImgs[mState];
+      if(mouthPin && mImg){
+        const pos = posOf[mouthPin.id];
+        const mScale = mouthFit[mState];
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.scale(mScale, mScale);
+        ctx.drawImage(mImg, -mImg.width*0.5, -mImg.height*0.5, mImg.width, mImg.height);
+        ctx.restore();
+      }
+    } else {
+      ctx.fillStyle = '#565f73'; ctx.font = '13px Inter'; ctx.textAlign = 'center';
+      ctx.fillText('Upload a character illustration to begin', W/2, H/2);
+    }
+  }
+
+  function canvasPos(e){
+    const r = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: (clientX - r.left)*(W/r.width), y: (clientY - r.top)*(H/r.height) };
+  }
+  function hitPin(pos){
+    const pose = livePose;
+    let best=null, bestD=16;
+    pins.filter(p=>p.type!=='anchor').forEach(p => {
+      const cp = currentPinPos(p, pose);
+      const d = Math.hypot(pos.x-cp.x, pos.y-cp.y);
+      if(d<bestD){ bestD=d; best=p; }
+    });
+    return best;
+  }
+
+  function onPointerDown(e){
+    if(!charImg) return;
+    const pos = canvasPos(e);
+    if(addMode){
+      const pin = addPinRaw(pos.x, pos.y, pendingMouthAdd ? 'mouth' : 'joint');
+      if(pendingMouthAdd){ pendingMouthAdd = false; addMode = false; updateModeButtons(); }
+      retriangulate();
+      selectedPin = pin.id;
+      renderPinList(); renderPanel(); draw();
+      return;
+    }
+    const hit = hitPin(pos);
+    if(hit){
+      selectedPin = hit.id;
+      dragging = { id:hit.id };
+      canvas.classList.add('dragging');
+      renderPinList(); renderPanel();
+    } else {
+      selectedPin = null;
+      renderPinList(); renderPanel(); draw();
+    }
+  }
+  function onPointerMove(e){
+    if(!dragging) return;
+    const pos = canvasPos(e);
+    livePose[dragging.id] = { x:pos.x, y:pos.y };
+    draw(); renderPanel();
+  }
+  function onPointerUp(){
+    if(dragging) pushHistory();
+    dragging=null; canvas.classList.remove('dragging');
+  }
+
+  canvas.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); onPointerDown(e); }, {passive:false});
+  canvas.addEventListener('touchmove', (e) => { e.preventDefault(); onPointerMove(e); }, {passive:false});
+  canvas.addEventListener('touchend', (e) => { e.preventDefault(); onPointerUp(); });
+
+  let pendingMouthAdd = false;
+  document.getElementById('btn-add-mode').addEventListener('click', () => {
+    if(!charImg) return;
+    addMode = !addMode; pendingMouthAdd = false;
+    if(addMode){ currentTime = 0; refreshLivePose(); updatePlayhead(); }
+    updateModeButtons();
+    draw();
+  });
+  document.getElementById('btn-add-mouth').addEventListener('click', () => {
+    if(!charImg) return;
+    const existing = pins.find(p=>p.type==='mouth');
+    if(existing){ pins = pins.filter(p=>p.id!==existing.id); delete livePose[existing.id]; keyframes.forEach(k=>delete k.pose[existing.id]); retriangulate(); }
+    addMode = true; pendingMouthAdd = true;
+    currentTime = 0; refreshLivePose(); updatePlayhead();
+    updateModeButtons();
+    renderPinList();
+  });
+  function updateModeButtons(){
+    document.getElementById('btn-add-mode').classList.toggle('on', addMode && !pendingMouthAdd);
+    document.getElementById('btn-add-mouth').classList.toggle('on', pendingMouthAdd);
+    canvas.classList.toggle('move-mode', !addMode);
+  }
+  document.getElementById('chk-mesh').addEventListener('change', (e) => { showMesh = e.target.checked; draw(); });
+  document.getElementById('chk-onion').addEventListener('change', (e) => { onionSkin = e.target.checked; draw(); });
+
+  function renderPinList(){
+    const list = document.getElementById('pin-list');
+    list.innerHTML = '';
+    pins.filter(p=>p.type!=='anchor').forEach((p,idx) => {
+      const row = document.createElement('div');
+      row.className = 'pin-row' + (selectedPin===p.id ? ' active' : '');
+      const label = p.type==='mouth' ? 'Mouth pin' : ('Pin ' + (idx+1));
+      row.innerHTML = `<span class="swatch" style="background:${p.type==='mouth'?'#f472b6':'#7dd3fc'}"></span><span class="name">${label}</span><button class="del">✕</button>`;
+      row.addEventListener('click', (e) => { if(e.target.classList.contains('del')) return; selectedPin = p.id; renderPinList(); renderPanel(); draw(); });
+      row.querySelector('.del').addEventListener('click', () => {
+        pins = pins.filter(x=>x.id!==p.id);
+        delete livePose[p.id];
+        keyframes.forEach(k=>delete k.pose[p.id]);
+        if(selectedPin===p.id) selectedPin=null;
+        retriangulate(); renderPinList(); renderPanel(); draw();
+        pushHistory();
+      });
+      list.appendChild(row);
+    });
+    if(pins.filter(p=>p.type!=='anchor').length===0){
+      list.innerHTML = '<div style="font-size:11.5px;color:var(--dim);">No pins yet — use + Add Pin.</div>';
+    }
+  }
+
+  function renderPanel(){
+    const panel = document.getElementById('panel');
+    if(!selectedPin || !charImg){ panel.innerHTML = '<div class="none">Nothing selected — add or click a pin.</div>'; return; }
+    const pin = pins.find(p=>p.id===selectedPin);
+    if(!pin){ panel.innerHTML = '<div class="none">Nothing selected.</div>'; return; }
+    const hasKfHere = keyframes.some(k => Math.abs(k.time-currentTime)<0.001 && k.pose[pin.id]);
+    const pos = currentPinPos(pin, livePose);
+    let html = `
+      <div class="kv-row"><span class="k">Type</span><span class="v">${pin.type==='mouth'?'Mouth pin':'Joint pin'}</span></div>
+      <div class="kv-row"><span class="k">X</span><span class="v">${Math.round(pos.x)}</span></div>
+      <div class="kv-row"><span class="k">Y</span><span class="v">${Math.round(pos.y)}</span></div>
+      <div class="kv-row"><span class="k">Keyframed here</span><span class="v" style="color:${hasKfHere?'var(--ok)':'var(--dim)'}">${hasKfHere?'Yes':'No'}</span></div>
+    `;
+    if(pin.type === 'mouth'){
+      const state = currentMouthState();
+      html += `
+        <div class="slider-row"><span class="k">Scale</span><input type="range" min="0.1" max="3" step="0.05" value="${mouthFit[state]}" id="mscale-slider"><span class="val">${mouthFit[state].toFixed(2)}</span></div>
+      `;
+    }
+    panel.innerHTML = html;
+    const slider = document.getElementById('mscale-slider');
+    if(slider){
+      slider.addEventListener('input', (e) => {
+        const state = currentMouthState();
+        mouthFit[state] = parseFloat(e.target.value);
+        e.target.nextElementSibling.textContent = mouthFit[state].toFixed(2);
+        draw();
+      });
+    }
+  }
+
+  const mouthSlotsEl = document.getElementById('mouth-slots');
+  ['closed','open','wide'].forEach(k => {
+    const div = document.createElement('label');
+    div.className = 'mouth-slot';
+    div.innerHTML = `<div class="thumb" id="mthumb-${k}">👄</div><span>Mouth: ${k}</span><input type="file" accept="image/*" id="mfile-${k}">`;
+    mouthSlotsEl.appendChild(div);
+    div.querySelector('input').addEventListener('change', (e) => {
+      const f = e.target.files[0]; if(!f) return;
+      const img = new Image();
+      img.onload = () => {
+        mouthImgs[k] = img;
+        mouthFit[k] = Math.min(1, 90/Math.max(img.width,img.height));
+        document.getElementById('mthumb-'+k).innerHTML = `<img src="${img.src}">`;
+        draw();
+      };
+      img.src = URL.createObjectURL(f);
+    });
+  });
+
+  const tlEl = document.getElementById('timeline');
+  const playheadEl = document.getElementById('playhead');
+  const tlTimeEl = document.getElementById('tl-time');
+
+  let kfDragging = null;
+  function renderTimeline(){
+    document.querySelectorAll('.kf').forEach(e=>e.remove());
+    keyframes.forEach(k => {
+      const d = document.createElement('div');
+      d.className='kf'; d.style.left=(k.time/duration*100)+'%'; d.title=k.time.toFixed(2)+'s — drag to retime';
+      d.addEventListener('click', (e)=>{ if(kfDragging) return; e.stopPropagation(); currentTime=k.time; refreshLivePose(); updatePlayhead(); draw(); renderPanel(); });
+      d.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        kfDragging = { kf:k, el:d, rect: tlEl.getBoundingClientRect(), moved:false };
+      });
+      tlEl.appendChild(d);
+    });
+    updatePlayhead();
+  }
+  window.addEventListener('mousemove', (e) => {
+    if(!kfDragging) return;
+    kfDragging.moved = true;
+    const frac = Math.min(1, Math.max(0, (e.clientX - kfDragging.rect.left) / kfDragging.rect.width));
+    let newTime = frac * duration;
+    // keep a small gap from other keyframes so two can't land on the same instant
+    const EPS = Math.max(0.03, duration*0.005);
+    keyframes.forEach(other => {
+      if(other === kfDragging.kf) return;
+      if(Math.abs(other.time - newTime) < EPS){ newTime = other.time + (newTime < other.time ? -EPS : EPS); }
+    });
+    newTime = Math.min(duration, Math.max(0, newTime));
+    kfDragging.kf.time = newTime;
+    kfDragging.el.style.left = (newTime/duration*100)+'%';
+    kfDragging.el.title = newTime.toFixed(2)+'s — drag to retime';
+    if(Math.abs(currentTime - newTime) < 0.5){ /* keep panel responsive while scrubbing this kf */ }
+  });
+  window.addEventListener('mouseup', () => {
+    if(!kfDragging) return;
+    const wasMoved = kfDragging.moved;
+    const kfRef = kfDragging.kf;
+    kfDragging = null;
+    if(wasMoved){
+      keyframes.sort((a,b)=>a.time-b.time);
+      currentTime = kfRef.time;
+      refreshLivePose(); updatePlayhead(); renderTimeline(); draw(); renderPanel();
+      pushHistory();
+    }
+  });
+  function updatePlayhead(){
+    playheadEl.style.left = (currentTime/duration*100)+'%';
+    tlTimeEl.textContent = currentTime.toFixed(1)+'s / '+duration.toFixed(1)+'s';
+  }
+  tlEl.addEventListener('click', (e) => {
+    const r = tlEl.getBoundingClientRect();
+    const frac = Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+    currentTime = frac*duration;
+    refreshLivePose(); updatePlayhead(); draw(); renderPanel();
+  });
+  document.getElementById('btn-set-kf').addEventListener('click', () => {
+    if(!charImg) return;
+    let kf = keyframes.find(k=>Math.abs(k.time-currentTime)<0.001);
+    const cloned = JSON.parse(JSON.stringify(livePose));
+    if(!kf){ kf = {time:currentTime, pose:cloned}; keyframes.push(kf); keyframes.sort((a,b)=>a.time-b.time); }
+    else { kf.pose = cloned; }
+    pushHistory();
+    renderTimeline(); renderPanel();
+    toast('Keyframe set');
+  });
+  document.getElementById('btn-del-kf').addEventListener('click', () => {
+    const idx = keyframes.findIndex(k=>Math.abs(k.time-currentTime)<0.001);
+    if(idx>-1 && keyframes.length>1){ keyframes.splice(idx,1); pushHistory(); refreshLivePose(); renderTimeline(); draw(); renderPanel(); toast('Keyframe deleted'); }
+  });
+
+  document.getElementById('btn-play').addEventListener('click', () => { playing ? stopPlayback() : startPlayback(); });
+  function startPlayback(){
+    if(!charImg) return;
+    playing = true;
+    document.getElementById('btn-play').textContent = '⏸ Pause';
+    const startTime = performance.now() - currentTime*1000;
+    if(audioEl){ audioEl.currentTime = currentTime; audioEl.play(); }
+    function loop(now){
+      currentTime = (now-startTime)/1000;
+      if(currentTime >= duration){ currentTime = 0; stopPlayback(); return; }
+      updatePlayhead(); draw();
+      rafId = requestAnimationFrame(loop);
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+  function stopPlayback(){
+    playing = false;
+    document.getElementById('btn-play').textContent = '▶ Play';
+    if(audioEl) audioEl.pause();
+    if(rafId) cancelAnimationFrame(rafId);
+    refreshLivePose(); draw(); renderPanel();
+  }
+
+  document.getElementById('fps').addEventListener('change', (e) => {
+    fps = Math.max(1, Math.min(60, parseInt(e.target.value)||12));
+    e.target.value = fps;
+  });
+
+  document.getElementById('audio-input').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if(!f) return;
+    document.getElementById('audio-status').textContent = 'Analyzing audio…';
+    audioEl = new Audio(URL.createObjectURL(f));
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const actx = new AC();
+    const arrayBuf = await f.arrayBuffer();
+    try{
+      const audioBuffer = await actx.decodeAudioData(arrayBuf);
+      duration = audioBuffer.duration;
+      const data = audioBuffer.getChannelData(0);
+      const sr = audioBuffer.sampleRate;
+      const stepSamples = Math.floor(sr*envStep);
+      const steps = Math.ceil(data.length/stepSamples);
+      audioEnvelope = new Array(steps);
+      for(let i=0;i<steps;i++){
+        let sum=0, start=i*stepSamples, end=Math.min(data.length,start+stepSamples);
+        for(let j=start;j<end;j++) sum += Math.abs(data[j]);
+        audioEnvelope[i] = sum/(end-start||1);
+      }
+      const max = Math.max(...audioEnvelope, 0.0001);
+      audioEnvelope = audioEnvelope.map(v=>v/max);
+      document.getElementById('audio-status').textContent = `Loaded — ${duration.toFixed(1)}s, lip sync ready`;
+      document.getElementById('wave-placeholder').style.display = 'none';
+      drawWaveform();
+      currentTime = 0; refreshLivePose(); renderTimeline(); renderPanel();
+    }catch(err){
+      document.getElementById('audio-status').textContent = 'Could not analyze this audio file — try a standard MP3 or WAV.';
+      document.getElementById('audio-status').classList.add('err');
+    }
+  });
+
+  document.getElementById('btn-export').addEventListener('click', async () => {
+    const statusEl = document.getElementById('export-status');
+    if(!charImg){ statusEl.textContent = 'Upload a character first.'; statusEl.classList.add('err'); return; }
+    if(!canvas.captureStream){ statusEl.textContent = "This browser can't record video from canvas — try Chrome or Firefox."; statusEl.classList.add('err'); return; }
+    statusEl.classList.remove('err'); statusEl.textContent = 'Recording…';
+    stopPlayback(); currentTime = 0; refreshLivePose();
+
+    const videoStream = canvas.captureStream(30);
+    let combined = videoStream;
+    if(audioEl && audioEl.captureStream){
+      try{ const audioStream = audioEl.captureStream(); combined = new MediaStream([...videoStream.getVideoTracks(), ...audioStream.getAudioTracks()]); }catch(err){}
+    }
+    let mime = 'video/webm;codecs=vp9,opus';
+    if(!MediaRecorder.isTypeSupported(mime)) mime = 'video/webm';
+    const recorder = new MediaRecorder(combined, {mimeType:mime});
+    const chunks = [];
+    recorder.ondataavailable = (e) => { if(e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, {type:'video/webm'});
+      const url = URL.createObjectURL(blob);
+      statusEl.innerHTML = `Done — <a class="dl-link" href="${url}" download="sar-the-forge-animation.webm">Download animation.webm</a>`;
+    };
+    recorder.start();
+    const startTime = performance.now();
+    if(audioEl){ audioEl.currentTime = 0; audioEl.play(); }
+    function loop(now){
+      currentTime = (now-startTime)/1000;
+      if(currentTime >= duration){ recorder.stop(); if(audioEl) audioEl.pause(); currentTime=0; updatePlayhead(); draw(); return; }
+      updatePlayhead(); draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  });
+
+  document.getElementById('btn-export-png').addEventListener('click', () => {
+    if(!charImg){ toast('Upload a character first'); return; }
+    draw();
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url; a.download = `frame_${(currentTime*fps).toFixed(0).padStart(4,'0')}.png`;
+    a.click();
+    toast('Frame downloaded');
+  });
+
+  function drawWaveform(){
+    const c = document.getElementById('audio-wave');
+    if(!audioEnvelope) return;
+    const r = c.getBoundingClientRect();
+    c.width = Math.max(r.width, 1) * devicePixelRatio;
+    c.height = Math.max(r.height, 1) * devicePixelRatio;
+    const wctx = c.getContext('2d');
+    wctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+    const w = r.width, h = r.height;
+    wctx.clearRect(0,0,w,h);
+    const barW = w / audioEnvelope.length;
+    wctx.fillStyle = '#c9915a';
+    audioEnvelope.forEach((v,i) => {
+      const barH = Math.max(2, v*h*0.85);
+      wctx.fillRect(i*barW, (h-barH)/2, Math.max(1,barW-1), barH);
+    });
+  }
+  window.addEventListener('resize', () => { if(audioEnvelope) drawWaveform(); });
+
+  document.getElementById('btn-undo').addEventListener('click', undo);
+  document.getElementById('btn-redo').addEventListener('click', redo);
+
+  window.addEventListener('keydown', (e) => {
+    if(e.target.tagName === 'INPUT') return;
+    if(e.code === 'Space'){ e.preventDefault(); playing ? stopPlayback() : startPlayback(); }
+    else if(e.code === 'ArrowLeft'){ e.preventDefault(); currentTime = Math.max(0, currentTime - 1/fps); refreshLivePose(); updatePlayhead(); draw(); renderPanel(); }
+    else if(e.code === 'ArrowRight'){ e.preventDefault(); currentTime = Math.min(duration, currentTime + 1/fps); refreshLivePose(); updatePlayhead(); draw(); renderPanel(); }
+    else if(e.code === 'Delete' || e.code === 'Backspace'){
+      if(selectedPin){
+        const pin = pins.find(p=>p.id===selectedPin);
+        if(pin && pin.type!=='anchor'){
+          pins = pins.filter(x=>x.id!==pin.id);
+          delete livePose[pin.id];
+          keyframes.forEach(k=>delete k.pose[pin.id]);
+          selectedPin=null;
+          retriangulate(); renderPinList(); renderPanel(); draw();
+          pushHistory(); toast('Pin deleted');
+        }
+      }
+    }
+    else if((e.ctrlKey || e.metaKey) && e.key === 'z'){
+      e.preventDefault();
+      if(e.shiftKey) redo(); else undo();
+    }
+    else if((e.ctrlKey || e.metaKey) && e.key === 'y'){
+      e.preventDefault(); redo();
+    }
+  });
+
+  updateModeButtons();
+  renderTimeline();
+  draw();
+  updateUndoRedoButtons();
+})();
+</script>
+</body>
+</html>
